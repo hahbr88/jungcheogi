@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="150" viewBox="0 0 240 150" role="img" aria-label="Binary tree diagram for question 24">
+  <rect width="240" height="150" fill="#ffffff"/>
+  <g stroke="#555555" stroke-width="1.6" fill="none">
+    <line x1="118" y1="34" x2="73" y2="75"/>
+    <line x1="118" y1="34" x2="170" y2="75"/>
+    <line x1="73" y1="75" x2="44" y2="115"/>
+    <line x1="170" y1="75" x2="139" y2="115"/>
+    <line x1="170" y1="75" x2="205" y2="115"/>
+  </g>
+  <g fill="#f7f7f7" stroke="#555555" stroke-width="1.6">
+    <circle cx="118" cy="30" r="17"/>
+    <circle cx="73" cy="78" r="17"/>
+    <circle cx="170" cy="78" r="17"/>
+    <circle cx="44" cy="118" r="17"/>
+    <circle cx="139" cy="118" r="17"/>
+    <circle cx="205" cy="118" r="17"/>
+  </g>
+  <g font-family="Arial, Helvetica, sans-serif" font-size="16" fill="#333333" text-anchor="middle" dominant-baseline="middle">
+    <text x="118" y="30">A</text>
+    <text x="73" y="78">B</text>
+    <text x="170" y="78">C</text>
+    <text x="44" y="118">D</text>
+    <text x="139" y="118">E</text>
+    <text x="205" y="118">F</text>
+  </g>
+</svg>

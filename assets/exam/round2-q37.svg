@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="260" height="175" viewBox="0 0 260 175" role="img" aria-label="Tree traversal diagram for question 37">
+  <rect width="260" height="175" fill="#ffffff"/>
+  <g stroke="#555555" stroke-width="1.5" fill="none">
+    <line x1="130" y1="30" x2="82" y2="75"/>
+    <line x1="130" y1="30" x2="180" y2="75"/>
+    <line x1="82" y1="75" x2="38" y2="118"/>
+    <line x1="180" y1="75" x2="145" y2="118"/>
+    <line x1="180" y1="75" x2="224" y2="118"/>
+    <line x1="145" y1="118" x2="105" y2="153"/>
+    <line x1="145" y1="118" x2="184" y2="153"/>
+  </g>
+  <g fill="#f7f7f7" stroke="#555555" stroke-width="1.5">
+    <circle cx="130" cy="26" r="17"/>
+    <circle cx="82" cy="78" r="17"/>
+    <circle cx="180" cy="78" r="17"/>
+    <circle cx="38" cy="121" r="17"/>
+    <circle cx="145" cy="121" r="17"/>
+    <circle cx="224" cy="121" r="17"/>
+    <circle cx="105" cy="153" r="17"/>
+    <circle cx="184" cy="153" r="17"/>
+  </g>
+  <g font-family="Arial, Helvetica, sans-serif" font-size="16" fill="#222222" text-anchor="middle" dominant-baseline="middle">
+    <text x="130" y="26">A</text>
+    <text x="82" y="78">B</text>
+    <text x="180" y="78">C</text>
+    <text x="38" y="121">D</text>
+    <text x="145" y="121">E</text>
+    <text x="224" y="121">F</text>
+    <text x="105" y="153">G</text>
+    <text x="184" y="153">H</text>
+  </g>
+</svg>

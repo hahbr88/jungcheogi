@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="410" height="145" viewBox="0 0 410 145" role="img" aria-label="HRN scheduling formula for question 67">
+  <rect width="410" height="145" fill="#ffffff"/>
+  <rect x="3" y="3" width="404" height="139" fill="#ffffff" stroke="#555555" stroke-width="1.2"/>
+  <g font-family="Arial, Helvetica, sans-serif" font-size="15" fill="#222222">
+    <text x="10" y="28">최소 작업 우선(SJF) 기법의 약점을 보완한 비선점 스케줄링 기법으로</text>
+    <text x="10" y="54">다음과 같은 식을 이용해 우선순위를 판별한다.</text>
+    <text x="10" y="84">우선순위 =</text>
+  </g>
+  <g font-family="Arial, Helvetica, sans-serif" font-size="15" fill="#222222" text-anchor="middle">
+    <text x="230" y="77">대기한 시간 + 서비스를 받을 시간</text>
+    <line x1="130" y1="88" x2="330" y2="88" stroke="#222222" stroke-width="1.1"/>
+    <text x="230" y="108">서비스를 받을 시간</text>
+  </g>
+</svg>

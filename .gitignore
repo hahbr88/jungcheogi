@@ -1,0 +1,15 @@
+.env
+.env.*
+!.env.example
+
+node_modules/
+dist/
+generated/
+.pnpm-store/
+
+*.tsbuildinfo
+__pycache__/
+*.py[cod]
+
+data/exams/*.draft.json
+data/text/*.txt

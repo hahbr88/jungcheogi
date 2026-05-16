@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="210" height="245" viewBox="0 0 210 245" role="img" aria-label="Transaction state diagram for question 42">
+  <rect width="210" height="245" fill="#ffffff"/>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0,0 L8,4 L0,8 Z" fill="#555555"/>
+    </marker>
+  </defs>
+  <g stroke="#555555" stroke-width="1.4" fill="none" marker-end="url(#arrow)">
+    <line x1="105" y1="32" x2="105" y2="55"/>
+    <line x1="91" y1="93" x2="56" y2="122"/>
+    <line x1="119" y1="93" x2="154" y2="122"/>
+    <line x1="42" y1="157" x2="42" y2="185"/>
+    <line x1="168" y1="157" x2="168" y2="185"/>
+  </g>
+  <g fill="#f7f7f7" stroke="#555555" stroke-width="1.4">
+    <ellipse cx="105" cy="76" rx="31" ry="23"/>
+    <ellipse cx="42" cy="139" rx="36" ry="24"/>
+    <ellipse cx="168" cy="139" rx="36" ry="24"/>
+    <ellipse cx="42" cy="208" rx="35" ry="24"/>
+    <ellipse cx="168" cy="208" rx="35" ry="24"/>
+  </g>
+  <g font-family="Arial, Helvetica, sans-serif" font-size="16" fill="#222222" text-anchor="middle" dominant-baseline="middle">
+    <text x="105" y="19">시작</text>
+    <text x="105" y="76">활동</text>
+    <text x="42" y="134">부분</text>
+    <text x="42" y="152">완료</text>
+    <text x="168" y="139">실패</text>
+    <text x="42" y="208">완료</text>
+    <text x="168" y="208">철회</text>
+  </g>
+</svg>

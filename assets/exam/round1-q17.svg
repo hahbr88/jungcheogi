@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="210" height="170" viewBox="0 0 210 170" role="img" aria-label="Program structure diagram for question 17">
+  <rect width="210" height="170" fill="#ffffff"/>
+  <g fill="#f7f7f7" stroke="#555555" stroke-width="1.4">
+    <rect x="92" y="8" width="28" height="22"/>
+    <rect x="48" y="58" width="34" height="22"/>
+    <rect x="94" y="58" width="28" height="22"/>
+    <rect x="142" y="58" width="34" height="22"/>
+    <rect x="12" y="106" width="28" height="22"/>
+    <rect x="94" y="106" width="28" height="22"/>
+    <rect x="72" y="142" width="28" height="22"/>
+    <rect x="130" y="142" width="28" height="22"/>
+  </g>
+  <g stroke="#555555" stroke-width="1.4" fill="none">
+    <line x1="106" y1="30" x2="65" y2="58"/>
+    <line x1="106" y1="30" x2="108" y2="58"/>
+    <line x1="106" y1="30" x2="159" y2="58"/>
+    <line x1="65" y1="80" x2="26" y2="106"/>
+    <line x1="65" y1="80" x2="108" y2="106"/>
+    <line x1="108" y1="80" x2="108" y2="106"/>
+    <line x1="159" y1="80" x2="108" y2="106"/>
+    <line x1="108" y1="128" x2="86" y2="142"/>
+    <line x1="108" y1="128" x2="144" y2="142"/>
+  </g>
+  <g font-family="Arial, Helvetica, sans-serif" font-size="16" fill="#333333" text-anchor="middle" dominant-baseline="middle">
+    <text x="106" y="19">A</text>
+    <text x="65" y="69">B</text>
+    <text x="108" y="69">C</text>
+    <text x="159" y="69">D</text>
+    <text x="26" y="117">E</text>
+    <text x="108" y="117">F</text>
+    <text x="86" y="153">G</text>
+    <text x="144" y="153">H</text>
+  </g>
+</svg>
