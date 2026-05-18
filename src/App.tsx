@@ -10,8 +10,19 @@ type RawQuestion = {
   answerText: string;
   answerExplanation: string;
   choiceExplanations?: string[];
+  studyGuide?: StudyGuide;
   image?: string;
   images?: string[];
+};
+
+type StudyGuide = {
+  title: string;
+  importance: '상' | '중' | '하';
+  importanceReason: string;
+  conceptSummary: string;
+  memorizationPoints: string[];
+  examPatterns: string[];
+  memoryTip: string;
 };
 
 type ExamRound = {
@@ -999,6 +1010,35 @@ function App() {
                       <li key={`${activeQuestion.id}-exp-${index}`}>{explanation}</li>
                     ))}
                   </ol>
+                )}
+                {activeQuestion.studyGuide && (
+                  <div className="study-guide">
+                    <div className="study-guide-head">
+                      <strong>{activeQuestion.studyGuide.title}</strong>
+                      <span>중요도 {activeQuestion.studyGuide.importance}</span>
+                    </div>
+                    <p>{activeQuestion.studyGuide.importanceReason}</p>
+                    <p>{activeQuestion.studyGuide.conceptSummary}</p>
+                    <div className="study-guide-grid">
+                      <div>
+                        <h3>암기 포인트</h3>
+                        <ul>
+                          {activeQuestion.studyGuide.memorizationPoints.map((point) => (
+                            <li key={point}>{point}</li>
+                          ))}
+                        </ul>
+                      </div>
+                      <div>
+                        <h3>출제 패턴</h3>
+                        <ul>
+                          {activeQuestion.studyGuide.examPatterns.map((pattern) => (
+                            <li key={pattern}>{pattern}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                    <p className="memory-tip">{activeQuestion.studyGuide.memoryTip}</p>
+                  </div>
                 )}
               </section>
             )}

@@ -216,6 +216,50 @@ python3 scripts/build_exam_from_text.py --round N --generate --attach-images --r
 python3 scripts/build_exam_from_text.py --round N --generate --attach-images --quota-wait-seconds 90
 ```
 
+## 학습 가이드 보강
+
+기존 `data/exams/roundN.json`의 각 문항에 Gemini로 학습 가이드를 추가할 수 있다. `N`은 회차 번호로 바꿔 입력한다.
+
+```bash
+python3 scripts/enrich_exam_study_guides.py --round N --requests-per-minute 5
+```
+
+기본 출력은 원본을 덮어쓰지 않는 draft 파일이다.
+
+```text
+data/exams/roundN.study.draft.json
+```
+
+확인 후 실제 회차 JSON에 반영한다.
+
+```bash
+python3 scripts/enrich_exam_study_guides.py --round N --requests-per-minute 5 --apply
+```
+
+이미 `studyGuide`가 있는 문항은 기본적으로 건너뛴다. 다시 생성해야 할 때만 `--overwrite`를 사용한다.
+
+```bash
+python3 scripts/enrich_exam_study_guides.py --round N --requests-per-minute 5 --apply --overwrite
+```
+
+모든 회차를 한 번에 처리할 수도 있다.
+
+```bash
+python3 scripts/enrich_exam_study_guides.py --all-rounds --requests-per-minute 5 --apply
+```
+
+추가되는 `studyGuide` 필드:
+
+- `title`: 핵심 개념명
+- `importance`: 정처기 필기 중요도 `상`, `중`, `하`
+- `importanceReason`: 중요도 판단 근거
+- `conceptSummary`: 개념 요약
+- `memorizationPoints`: 암기 포인트
+- `examPatterns`: 출제 패턴
+- `memoryTip`: 한 줄 암기팁
+
+앱에서는 정답 확인 후 해설 아래에 학습 가이드가 표시된다.
+
 ## 수동 검증 명령
 
 JSON 문법 확인:
