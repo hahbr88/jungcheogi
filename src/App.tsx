@@ -29,6 +29,7 @@ type Question = RawQuestion & {
 type Result = {
   solved: number;
   correct: number;
+  guessedCorrect?: number;
 };
 
 type StoredSession = {
@@ -42,6 +43,7 @@ type StoredSession = {
   mockIndex?: number;
   result?: Result;
   selectedChoice?: number | null;
+  guessedAnswer?: boolean;
   checked?: boolean;
 };
 
@@ -49,9 +51,11 @@ type QuestionHistory = {
   attempts: number;
   correct: number;
   wrong: number;
+  guessedCorrect?: number;
   streak: number;
   lastAnsweredAt: string;
   lastChoice: number;
+  lastWasGuess?: boolean;
 };
 
 type HistoryMap = Record<string, QuestionHistory>;
@@ -62,10 +66,11 @@ type SubjectStat = {
   attempted: number;
   correct: number;
   wrong: number;
+  guessedCorrect: number;
   accuracy: number | null;
 };
 
-type PracticeMode = 'all' | 'review' | 'frequentWrong' | 'recentWrong' | 'unseen';
+type PracticeMode = 'all' | 'review' | 'frequentWrong' | 'recentWrong' | 'guessedCorrect' | 'unseen';
 type MockKind = 'round' | 'balanced';
 
 const WRONG_IDS_KEY = 'jungcheogi-wrong-ids';
@@ -399,9 +404,14 @@ function subjectStatus(stat: SubjectStat) {
 
 function reviewStatus(history?: QuestionHistory) {
   if (!history) return { label: '미풀이', tone: 'muted' };
+  const needsReview = (history.wrong > 0 || (history.guessedCorrect ?? 0) > 0) && history.streak < 2;
   if (history.wrong > 0 && history.streak === 0) return { label: '틀림', tone: 'danger' };
+  if ((history.guessedCorrect ?? 0) > 0 && history.streak === 0) return { label: '찍맞 복습', tone: 'warning' };
   if (history.wrong > 0 && history.streak === 1) return { label: '다시 맞힘', tone: 'warning' };
-  if (history.wrong > 0 && history.streak >= 2) return { label: '완료', tone: 'safe' };
+  if (needsReview) return { label: '복습 중', tone: 'warning' };
+  if ((history.wrong > 0 || (history.guessedCorrect ?? 0) > 0) && history.streak >= 2) {
+    return { label: '완료', tone: 'safe' };
+  }
   return { label: '정답', tone: 'safe' };
 }
 
@@ -410,7 +420,8 @@ function matchesPracticeMode(question: Question, mode: PracticeMode, history: Hi
   if (mode === 'all') return true;
   if (mode === 'review') return wrongIds.includes(question.id);
   if (mode === 'frequentWrong') return (item?.wrong ?? 0) >= 2;
-  if (mode === 'recentWrong') return wrongIds.includes(question.id) && item?.lastAnsweredAt;
+  if (mode === 'recentWrong') return wrongIds.includes(question.id) && (item?.wrong ?? 0) > 0 && item?.lastAnsweredAt;
+  if (mode === 'guessedCorrect') return (item?.guessedCorrect ?? 0) > 0 && item.streak < 2;
   if (mode === 'unseen') return !item;
   return true;
 }
@@ -439,6 +450,7 @@ function App() {
     readStoredJson<boolean>(SUBJECT_STATS_COLLAPSED_KEY, false),
   );
   const [selectedChoice, setSelectedChoice] = useState<number | null>(() => storedSession.selectedChoice ?? null);
+  const [guessedAnswer, setGuessedAnswer] = useState(() => storedSession.guessedAnswer ?? false);
   const [checked, setChecked] = useState(() => storedSession.checked ?? false);
   const [result, setResult] = useState<Result>(() => storedSession.result ?? { solved: 0, correct: 0 });
 
@@ -475,9 +487,10 @@ function App() {
             acc.attempted += item.attempts;
             acc.correct += item.correct;
             acc.wrong += item.wrong;
+            acc.guessedCorrect += item.guessedCorrect ?? 0;
             return acc;
           },
-          { attempted: 0, correct: 0, wrong: 0 },
+          { attempted: 0, correct: 0, wrong: 0, guessedCorrect: 0 },
         );
 
         return {
@@ -486,6 +499,7 @@ function App() {
           attempted: totals.attempted,
           correct: totals.correct,
           wrong: totals.wrong,
+          guessedCorrect: totals.guessedCorrect,
           accuracy: totals.attempted ? Math.round((totals.correct / totals.attempted) * 100) : null,
         };
       });
@@ -519,6 +533,7 @@ function App() {
       mockIndex,
       result,
       selectedChoice,
+      guessedAnswer,
       checked,
     };
     localStorage.setItem(SESSION_KEY, JSON.stringify(session));
@@ -533,6 +548,7 @@ function App() {
     mockIndex,
     result,
     selectedChoice,
+    guessedAnswer,
     checked,
   ]);
 
@@ -551,11 +567,13 @@ function App() {
       if (mockIndex + 1 < mockQuestions.length) {
         setMockIndex((previous) => previous + 1);
         setSelectedChoice(null);
+        setGuessedAnswer(false);
         setChecked(false);
       } else {
         setMockQuestions([]);
         setMockIndex(0);
         setSelectedChoice(null);
+        setGuessedAnswer(false);
         setChecked(false);
       }
       return;
@@ -565,6 +583,7 @@ function App() {
     const candidates = nextPool.length === 1 ? nextPool : nextPool.filter((question) => question.id !== activeQuestion.id);
     setCurrent(pickRandom(candidates.length ? candidates : nextPool));
     setSelectedChoice(null);
+    setGuessedAnswer(false);
     setChecked(false);
   }
 
@@ -615,23 +634,25 @@ function App() {
     if (selectedChoice === null || checked) return;
 
     const previousHistory = history[activeQuestion.id];
+    const guessedCorrect = isCorrect && guessedAnswer;
     const currentHistory = {
       attempts: (previousHistory?.attempts ?? 0) + 1,
       correct: (previousHistory?.correct ?? 0) + (isCorrect ? 1 : 0),
       wrong: (previousHistory?.wrong ?? 0) + (isCorrect ? 0 : 1),
-      streak: isCorrect ? (previousHistory?.streak ?? 0) + 1 : 0,
+      guessedCorrect: (previousHistory?.guessedCorrect ?? 0) + (guessedCorrect ? 1 : 0),
+      streak: isCorrect && !guessedAnswer ? (previousHistory?.streak ?? 0) + 1 : 0,
       lastAnsweredAt: new Date().toISOString(),
       lastChoice: selectedChoice,
+      lastWasGuess: guessedAnswer,
     };
     const nextHistory = {
       ...history,
       [activeQuestion.id]: currentHistory,
     };
-    const nextWrongIds = isCorrect
-      ? currentHistory.wrong > 0 && currentHistory.streak < 2
-        ? Array.from(new Set([...wrongIds, activeQuestion.id]))
-        : wrongIds.filter((id) => id !== activeQuestion.id)
-      : Array.from(new Set([...wrongIds, activeQuestion.id]));
+    const needsReview = (currentHistory.wrong > 0 || currentHistory.guessedCorrect > 0) && currentHistory.streak < 2;
+    const nextWrongIds = needsReview
+      ? Array.from(new Set([...wrongIds, activeQuestion.id]))
+      : wrongIds.filter((id) => id !== activeQuestion.id);
 
     persistWrongIds(nextWrongIds);
     persistHistory(nextHistory);
@@ -639,12 +660,14 @@ function App() {
     setResult((previous) => ({
       solved: previous.solved + 1,
       correct: previous.correct + (isCorrect ? 1 : 0),
+      guessedCorrect: (previous.guessedCorrect ?? 0) + (guessedCorrect ? 1 : 0),
     }));
   }
 
   function resetSession() {
     setResult({ solved: 0, correct: 0 });
     setSelectedChoice(null);
+    setGuessedAnswer(false);
     setChecked(false);
   }
 
@@ -653,6 +676,7 @@ function App() {
     setMockIndex(0);
     setResult({ solved: 0, correct: 0 });
     setSelectedChoice(null);
+    setGuessedAnswer(false);
     setChecked(false);
     setCurrent(pickRandom(pool.length ? pool : allQuestions));
     localStorage.removeItem(SESSION_KEY);
@@ -678,6 +702,7 @@ function App() {
     setMockIndex(0);
     setResult({ solved: 0, correct: 0 });
     setSelectedChoice(null);
+    setGuessedAnswer(false);
     setChecked(false);
   }
 
@@ -685,6 +710,7 @@ function App() {
     setMockQuestions([]);
     setMockIndex(0);
     setSelectedChoice(null);
+    setGuessedAnswer(false);
     setChecked(false);
   }
 
@@ -751,6 +777,7 @@ function App() {
             <option value="review">복습 필요</option>
             <option value="frequentWrong">많이 틀린 문제</option>
             <option value="recentWrong">최근 틀린 문제</option>
+            <option value="guessedCorrect">찍어서 맞춘 문제</option>
             <option value="unseen">미풀이 문제</option>
           </select>
         </section>
@@ -765,8 +792,12 @@ function App() {
             <strong>{accuracy}%</strong>
           </div>
           <div>
-            <span>오답노트</span>
+            <span>복습노트</span>
             <strong>{wrongIds.length}</strong>
+          </div>
+          <div>
+            <span>찍맞</span>
+            <strong>{result.guessedCorrect ?? 0}</strong>
           </div>
         </section>
 
@@ -822,7 +853,7 @@ function App() {
                     <div>
                       <strong>{stat.subject}</strong>
                       <span>
-                        {stat.attempted}회 풀이 · {stat.wrong}오답
+                        {stat.attempted}회 풀이 · {stat.wrong}오답 · {stat.guessedCorrect}찍맞
                       </span>
                     </div>
                     <div className="subject-score">
@@ -844,7 +875,7 @@ function App() {
             저장 세션 초기화
           </button>
           <button type="button" className="ghost-button danger" onClick={clearWrongNotes}>
-            오답노트 비우기
+            복습노트 비우기
           </button>
           <button type="button" className="ghost-button danger" onClick={clearLearningHistory}>
             학습 기록 초기화
@@ -886,6 +917,7 @@ function App() {
                     </span>
                     <span>{history[activeQuestion.id].attempts}회 풀이</span>
                     <span>{history[activeQuestion.id].wrong}오답</span>
+                    <span>{history[activeQuestion.id].guessedCorrect ?? 0}찍맞</span>
                     <span>{history[activeQuestion.id].streak}연속 정답</span>
                   </div>
                 )}
@@ -941,9 +973,25 @@ function App() {
               })}
             </div>
 
+            <label className="guess-row">
+              <input
+                type="checkbox"
+                checked={guessedAnswer}
+                disabled={checked}
+                onChange={(event) => setGuessedAnswer(event.target.checked)}
+              />
+              <span>찍은 답으로 표시</span>
+            </label>
+
             {checked && (
               <section className={isCorrect ? 'explanation correct' : 'explanation incorrect'}>
-                <strong>{isCorrect ? '정답입니다.' : `오답입니다. 정답은 ${activeQuestion.answer}번입니다.`}</strong>
+                <strong>
+                  {isCorrect
+                    ? guessedAnswer
+                      ? '정답입니다. 찍어서 맞춘 문제로 복습 대상에 추가했습니다.'
+                      : '정답입니다.'
+                    : `오답입니다. 정답은 ${activeQuestion.answer}번입니다.`}
+                </strong>
                 <p>{activeQuestion.answerExplanation}</p>
                 {activeQuestion.choiceExplanations && (
                   <ol>

@@ -123,7 +123,7 @@ select {
 
 .stats-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 8px;
 }
 
@@ -514,6 +514,27 @@ select {
 .choice-button.wrong span {
   background: var(--red);
   color: #ffffff;
+}
+
+.guess-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  margin-top: 14px;
+  color: var(--text-soft);
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.guess-row input {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--blue);
+}
+
+.guess-row:has(input:disabled) {
+  opacity: 0.7;
 }
 
 .explanation {
