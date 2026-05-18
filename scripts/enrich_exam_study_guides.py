@@ -195,41 +195,56 @@ def request_study_guide(
             )
             return json.loads(response.text)
         except Exception as error:
-            if base.is_temporary_error(error):
-                temporary_retry_count += 1
-                wait_seconds = min(5 * temporary_retry_count, 30)
-                print(
-                    f"Gemini temporary error on {pool.current_key_name}; "
-                    f"retrying in {wait_seconds}s ({temporary_retry_count}/{max_temporary_retries_per_key})"
-                )
-                time.sleep(wait_seconds)
-
-                if temporary_retry_count >= 2:
-                    previous = pool.current_key_name
-                    if pool.rotate():
-                        temporary_retry_count = 0
-                        print(f"Gemini temporary error persists: {previous} -> {pool.current_key_name}")
-                        continue
-
-                if temporary_retry_count >= max_temporary_retries_per_key:
-                    raise
+            summary = base.gemini_error_summary(error)
+            if base.is_quota_error(error):
+                previous = pool.current_key_name
+                if not pool.rotate():
+                    quota_wait_count += 1
+                    if quota_wait_count > max_quota_waits:
+                        raise
+                    print(
+                        "Gemini quota reached on every configured key; "
+                        f"waiting {quota_wait_seconds:g}s before retry "
+                        f"({quota_wait_count}/{max_quota_waits}); {summary}"
+                    )
+                    time.sleep(quota_wait_seconds)
+                    temporary_retry_count = 0
+                    continue
+                temporary_retry_count = 0
+                print(f"Gemini quota reached: {previous} -> {pool.current_key_name}; {summary}")
                 continue
 
-            if not base.is_quota_error(error):
+            if not base.is_temporary_error(error):
                 raise
-            previous = pool.current_key_name
-            if not pool.rotate():
+
+            temporary_retry_count += 1
+            wait_seconds = min(5 * temporary_retry_count, 30)
+            print(
+                f"Gemini temporary error on {pool.current_key_name}; "
+                f"retrying in {wait_seconds}s ({temporary_retry_count}/{max_temporary_retries_per_key}); "
+                f"{summary}"
+            )
+            time.sleep(wait_seconds)
+
+            if temporary_retry_count >= 2:
+                previous = pool.current_key_name
+                if pool.rotate():
+                    temporary_retry_count = 0
+                    print(f"Gemini temporary error persists: {previous} -> {pool.current_key_name}")
+                    continue
+
+            if temporary_retry_count >= max_temporary_retries_per_key:
                 quota_wait_count += 1
                 if quota_wait_count > max_quota_waits:
                     raise
                 print(
-                    "Gemini quota reached on every configured key; "
+                    "Gemini temporary error persists on every configured key; "
                     f"waiting {quota_wait_seconds:g}s before retry "
-                    f"({quota_wait_count}/{max_quota_waits})"
+                    f"({quota_wait_count}/{max_quota_waits}); {summary}"
                 )
                 time.sleep(quota_wait_seconds)
-                continue
-            print(f"Gemini quota reached: {previous} -> {pool.current_key_name}")
+                temporary_retry_count = 0
+            continue
 
 
 def validate_study_guide(guide: dict[str, Any], question_number: int) -> None:
