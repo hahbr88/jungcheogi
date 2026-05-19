@@ -71,6 +71,12 @@ def parse_args() -> argparse.Namespace:
         help=f"Gemini model. Default: {base.DEFAULT_MODEL}",
     )
     parser.add_argument(
+        "--key-pool",
+        choices=("free", "tier1", "all"),
+        default=os.getenv("GEMINI_KEY_POOL", "free"),
+        help="Gemini API key pool to use. Default: free.",
+    )
+    parser.add_argument(
         "--requests-per-minute",
         type=float,
         default=float(os.getenv("GEMINI_REQUESTS_PER_MINUTE", "0")),
@@ -332,7 +338,7 @@ def main() -> int:
     if not paths:
         raise SystemExit("no exam files found")
 
-    pool = base.GeminiClientPool(base.collect_gemini_api_keys())
+    pool = base.GeminiClientPool(base.collect_gemini_api_keys(args.key_pool))
     for path in paths:
         if not path.exists():
             raise SystemExit(f"exam file not found: {path}")

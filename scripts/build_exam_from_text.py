@@ -91,7 +91,8 @@ class GeminiClientPool:
         if not api_keys:
             raise SystemExit(
                 "Gemini API key is missing. Set GEMINI_API_KEY, GOOGLE_API_KEY, "
-                "GEMINI_API_KEY1..N, or GEMINI_API_KEYS in .env."
+                "GEMINI_API_KEY1..N, GEMINI_API_KEYS, GEMINI_API_KEY_TIER1, "
+                "or GEMINI_API_KEYS_TIER1 in .env."
             )
         self.api_keys = api_keys
         self.index = 0
@@ -179,6 +180,12 @@ def parse_args() -> argparse.Namespace:
         help=f"Gemini model. Default: {DEFAULT_MODEL}",
     )
     parser.add_argument(
+        "--key-pool",
+        choices=("free", "tier1", "all"),
+        default=os.getenv("GEMINI_KEY_POOL", "free"),
+        help="Gemini API key pool to use. Default: free.",
+    )
+    parser.add_argument(
         "--requests-per-minute",
         type=float,
         default=float(os.getenv("GEMINI_REQUESTS_PER_MINUTE", "0")),
@@ -212,7 +219,7 @@ def load_dotenv_if_present(path: Path) -> None:
             os.environ[key] = value.strip().strip("\"'")
 
 
-def collect_gemini_api_keys() -> list[GeminiApiKeyEntry]:
+def collect_gemini_api_keys(key_pool: str = "free") -> list[GeminiApiKeyEntry]:
     keys: list[GeminiApiKeyEntry] = []
     seen: set[str] = set()
 
@@ -225,20 +232,38 @@ def collect_gemini_api_keys() -> list[GeminiApiKeyEntry]:
         seen.add(cleaned)
         keys.append(GeminiApiKeyEntry(name=name, value=cleaned))
 
-    add("GEMINI_API_KEY", os.getenv("GEMINI_API_KEY"))
-    add("GOOGLE_API_KEY", os.getenv("GOOGLE_API_KEY"))
+    def add_list(env_name: str, display_name: str) -> None:
+        raw_key_list = os.getenv(env_name, "")
+        for index, value in enumerate(raw_key_list.split(","), start=1):
+            add(f"{display_name}[{index}]", value)
 
-    indexed: list[tuple[int, str, str]] = []
-    for name, value in os.environ.items():
-        match = re.fullmatch(r"GEMINI_API_KEY(\d+)", name)
-        if match and value.strip():
-            indexed.append((int(match.group(1)), name, value))
-    for _index, name, value in sorted(indexed):
-        add(name, value)
+    def add_free_keys() -> None:
+        add("GEMINI_API_KEY", os.getenv("GEMINI_API_KEY"))
+        add("GOOGLE_API_KEY", os.getenv("GOOGLE_API_KEY"))
 
-    raw_key_list = os.getenv("GEMINI_API_KEYS", "")
-    for index, value in enumerate(raw_key_list.split(","), start=1):
-        add(f"GEMINI_API_KEYS[{index}]", value)
+        indexed: list[tuple[int, str, str]] = []
+        for name, value in os.environ.items():
+            match = re.fullmatch(r"GEMINI_API_KEY(\d+)", name)
+            if match and value.strip():
+                indexed.append((int(match.group(1)), name, value))
+        for _index, name, value in sorted(indexed):
+            add(name, value)
+
+        add_list("GEMINI_API_KEYS", "GEMINI_API_KEYS")
+
+    def add_tier1_keys() -> None:
+        add("GEMINI_API_KEY_TIER1", os.getenv("GEMINI_API_KEY_TIER1"))
+        add_list("GEMINI_API_KEYS_TIER1", "GEMINI_API_KEYS_TIER1")
+
+    if key_pool == "free":
+        add_free_keys()
+    elif key_pool == "tier1":
+        add_tier1_keys()
+    elif key_pool == "all":
+        add_tier1_keys()
+        add_free_keys()
+    else:
+        raise ValueError(f"unknown Gemini key pool: {key_pool}")
 
     return keys
 
@@ -818,7 +843,7 @@ def main() -> int:
         print("parse-only mode; pass --generate to call Gemini")
         return 0
 
-    pool = GeminiClientPool(collect_gemini_api_keys())
+    pool = GeminiClientPool(collect_gemini_api_keys(args.key_pool))
     cache = load_cache(cache_path)
     generated: list[dict[str, Any]] = []
     last_request_at: float | None = None

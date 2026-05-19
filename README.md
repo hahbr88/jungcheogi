@@ -147,6 +147,8 @@ python3 scripts/build_exam_from_text.py --round N --generate --attach-images --a
 
 프로젝트 루트의 `.env`에 설정한다.
 
+무료 티어 키:
+
 ```env
 GEMINI_API_KEYS=key1,key2,key3
 ```
@@ -157,7 +159,33 @@ GEMINI_API_KEYS=key1,key2,key3
 GEMINI_API_KEY=key1
 ```
 
+Tier 1 유료 키는 무료 키와 분리해서 둔다.
+
+```env
+GEMINI_API_KEYS_TIER1=paid_key1
+```
+
+유료 키만 사용할 때는 `--key-pool tier1`을 명시한다.
+
+```bash
+python3 scripts/enrich_exam_study_guides.py --round N --key-pool tier1 --requests-per-minute 10
+```
+
+매번 옵션을 붙이고 싶지 않으면 `.env`에 기본 키 풀을 지정한다.
+
+```env
+GEMINI_KEY_POOL=tier1
+```
+
+키 풀 옵션:
+
+- `--key-pool free`: 무료 키만 사용한다. 기본값이다.
+- `--key-pool tier1`: `GEMINI_API_KEY_TIER1`, `GEMINI_API_KEYS_TIER1`만 사용한다.
+- `--key-pool all`: Tier 1 키를 먼저 쓰고 무료 키도 함께 사용한다.
+
 `.env`는 커밋하지 않는다.
+
+Google Cloud 예산은 지출 알림 성격이 강하므로 API 키 유출 방지와 프로젝트 quota 설정을 함께 확인한다.
 
 ## 이미지 처리
 
