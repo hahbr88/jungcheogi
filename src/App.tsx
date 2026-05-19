@@ -484,6 +484,11 @@ function App() {
   const questionImageUrls = resolveImages(getQuestionImagePaths(activeQuestion));
   const isCorrect = selectedChoice === activeQuestion.answer;
   const accuracy = result.solved ? Math.round((result.correct / result.solved) * 100) : 0;
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
+  }, [activeQuestion.id]);
+
   const subjectStats = useMemo<SubjectStat[]>(() => {
     return subjects
       .filter((subject) => subject !== '전체')
