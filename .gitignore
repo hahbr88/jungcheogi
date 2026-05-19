@@ -13,3 +13,4 @@ __pycache__/
 
 data/exams/*.draft.json
 data/text/*.txt
+data/html

@@ -143,11 +143,49 @@ data/exams/roundN.draft.json
 python3 scripts/build_exam_from_text.py --round N --generate --attach-images --apply
 ```
 
+이미 생성된 draft 파일을 실제 회차 JSON으로 승격할 때는 전용 스크립트를 사용한다.
+
+```bash
+python3 scripts/apply_exam_draft.py --round N
+```
+
+기존 `roundN.json`을 덮어쓰기 전에 백업하려면:
+
+```bash
+python3 scripts/apply_exam_draft.py --round N --backup
+```
+
 기존 문항을 교체해야 할 때만 `--overwrite`를 사용한다.
 
 ```bash
 python3 scripts/build_exam_from_text.py --round N --generate --attach-images --apply --overwrite
 ```
+
+## HTML에서 JSON 생성
+
+시나공 CBT 시험보기 HTML을 저장한 경우 `build_exam_from_html.py`로 문제 본문, 선택지, 이미지 URL을 직접 파싱할 수 있다. 정답과 해설은 HTML에 없으므로 Gemini가 생성한다.
+
+기본 입력 경로는 `data/html/roundN`이다.
+
+먼저 파싱만 확인한다.
+
+```bash
+python3 scripts/build_exam_from_html.py --round N
+```
+
+문제와 학습 가이드를 한 번에 draft JSON으로 생성한다.
+
+```bash
+python3 scripts/build_exam_from_html.py --round N --generate --attach-images --with-study-guide --key-pool tier1
+```
+
+확인 후 실제 JSON에 반영한다.
+
+```bash
+python3 scripts/build_exam_from_html.py --round N --generate --attach-images --with-study-guide --key-pool tier1 --apply
+```
+
+다른 위치의 HTML을 사용할 때만 `--html /path/to/html`을 지정한다.
 
 ## Gemini API 키
 
@@ -359,6 +397,7 @@ PY
 - `generated/`
 - `data/exams/*.draft.json`
 - `data/text/*.txt`
+- `data/html`
 - `__pycache__/`
 
 `data/text/*.txt`는 문제 변환을 위한 로컬 원문이다. JSON 재생성에는 필요하지만 앱 실행에는 필요하지 않으므로 저장소에는 올리지 않는다.
