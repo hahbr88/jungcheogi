@@ -125,6 +125,12 @@ Gemini를 사용해 draft JSON을 생성한다.
 python3 scripts/build_exam_from_text.py --round N --generate --attach-images
 ```
 
+문제 생성과 학습 가이드를 한 번에 만들려면 `--with-study-guide`를 추가한다.
+
+```bash
+python3 scripts/build_exam_from_text.py --round N --generate --attach-images --with-study-guide --key-pool tier1
+```
+
 기본 출력:
 
 ```text
@@ -247,6 +253,8 @@ python3 scripts/build_exam_from_text.py --round N --generate --attach-images --q
 ## 학습 가이드 보강
 
 기존 `data/exams/roundN.json`의 각 문항에 Gemini로 학습 가이드를 추가할 수 있다. `N`은 회차 번호로 바꿔 입력한다.
+
+새 회차를 처음 만들 때는 `build_exam_from_text.py --with-study-guide`를 쓰면 문제 생성과 학습 가이드를 한 번의 API 호출로 함께 생성할 수 있다. 이 스크립트는 이미 만들어진 문제 JSON에 학습 가이드를 나중에 보강할 때 사용한다.
 
 ```bash
 python3 scripts/enrich_exam_study_guides.py --round N --requests-per-minute 5

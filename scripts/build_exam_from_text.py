@@ -33,6 +33,38 @@ DOTENV_PATH = ROOT / ".env"
 DEFAULT_MODEL = "gemini-2.5-flash"
 DEFAULT_CACHE_DIR = ROOT / "generated"
 
+STUDY_GUIDE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "title": {"type": "string"},
+        "importance": {"type": "string", "enum": ["상", "중", "하"]},
+        "importanceReason": {"type": "string"},
+        "conceptSummary": {"type": "string"},
+        "memorizationPoints": {
+            "type": "array",
+            "items": {"type": "string"},
+            "minItems": 3,
+            "maxItems": 5,
+        },
+        "examPatterns": {
+            "type": "array",
+            "items": {"type": "string"},
+            "minItems": 2,
+            "maxItems": 4,
+        },
+        "memoryTip": {"type": "string"},
+    },
+    "required": [
+        "title",
+        "importance",
+        "importanceReason",
+        "conceptSummary",
+        "memorizationPoints",
+        "examPatterns",
+        "memoryTip",
+    ],
+}
+
 QUESTION_SCHEMA = {
     "type": "object",
     "properties": {
@@ -55,6 +87,7 @@ QUESTION_SCHEMA = {
             "minItems": 4,
             "maxItems": 4,
         },
+        "studyGuide": STUDY_GUIDE_SCHEMA,
     },
     "required": [
         "number",
@@ -158,6 +191,11 @@ def parse_args() -> argparse.Namespace:
         "--overwrite",
         action="store_true",
         help="Replace existing questions with the same number. By default existing questions are preserved.",
+    )
+    parser.add_argument(
+        "--with-study-guide",
+        action="store_true",
+        help="Ask Gemini to include a studyGuide field in each generated question.",
     )
     parser.add_argument(
         "--download-images",
@@ -377,11 +415,12 @@ def write_json(path: Path, data: dict[str, Any]) -> None:
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
-def cache_key(round_number: int, parsed: ParsedQuestion) -> str:
+def cache_key(round_number: int, parsed: ParsedQuestion, *, with_study_guide: bool = False) -> str:
     payload = {
         "round": round_number,
         "number": parsed.number,
         "rawText": parsed.raw_text,
+        "withStudyGuide": with_study_guide,
     }
     raw = json.dumps(payload, ensure_ascii=False, sort_keys=True)
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
@@ -487,10 +526,26 @@ def build_prompt(
     *,
     round_number: int,
     local_images: list[str],
+    with_study_guide: bool,
 ) -> str:
     image_note = ""
     if local_images:
         image_note = "\n로컬 이미지 경로:\n" + "\n".join(f"- {path}" for path in local_images)
+
+    study_guide_rules: list[str] = []
+    if with_study_guide:
+        study_guide_rules = [
+            "- studyGuide: 정처기 필기 학습 중요도와 암기 포인트",
+            "",
+            "studyGuide 규칙:",
+            "- title: 핵심 개념명",
+            "- importance: 정처기 필기 출제 관점 중요도. 상/중/하 중 하나",
+            "- importanceReason: 왜 그 중요도인지 1~2문장",
+            "- conceptSummary: 이 문제에서 알아야 할 개념 요약 2~3문장",
+            "- memorizationPoints: 암기 포인트 3~5개",
+            "- examPatterns: 정처기에서 자주 나오는 출제 패턴 2~4개",
+            "- memoryTip: 짧고 기억하기 쉬운 암기팁 1문장",
+        ]
 
     return "\n".join(
         [
@@ -511,6 +566,7 @@ def build_prompt(
             "- answerText: choices[answer - 1]와 정확히 동일",
             "- answerExplanation: 정답 설명 2~4문장",
             "- choiceExplanations: 선택지 순서대로 4개",
+            *study_guide_rules,
             "",
             f"회차: {round_number}",
             f"문항 번호: {parsed.number}",
@@ -694,6 +750,22 @@ def validate_question(question: dict[str, Any], expected_number: int) -> None:
     question["answerText"] = str(question["choices"][answer - 1])
     if not isinstance(question["choiceExplanations"], list) or len(question["choiceExplanations"]) != 4:
         raise ValueError(f"question {expected_number}: choiceExplanations must have 4 items")
+    if "studyGuide" in question:
+        validate_study_guide(question["studyGuide"], expected_number)
+
+
+def validate_study_guide(guide: Any, question_number: int) -> None:
+    if not isinstance(guide, dict):
+        raise ValueError(f"question {question_number}: studyGuide must be an object")
+    required = STUDY_GUIDE_SCHEMA["required"]
+    missing = [key for key in required if key not in guide]
+    if missing:
+        raise ValueError(f"question {question_number}: missing studyGuide fields {missing}")
+    if guide["importance"] not in {"상", "중", "하"}:
+        raise ValueError(f"question {question_number}: invalid studyGuide importance {guide['importance']}")
+    for key in ("memorizationPoints", "examPatterns"):
+        if not isinstance(guide[key], list) or not guide[key]:
+            raise ValueError(f"question {question_number}: studyGuide.{key} must be a non-empty list")
 
 
 def normalize_for_comparison(text: str) -> str:
@@ -849,7 +921,7 @@ def main() -> int:
     last_request_at: float | None = None
 
     for parsed in selected:
-        key = cache_key(args.round, parsed)
+        key = cache_key(args.round, parsed, with_study_guide=args.with_study_guide)
         local_images: list[str] = []
         if parsed.image_urls:
             if not download_images_enabled:
@@ -873,7 +945,12 @@ def main() -> int:
             print(f"cache hit: {parsed.number}")
             continue
 
-        prompt = build_prompt(parsed, round_number=args.round, local_images=local_images)
+        prompt = build_prompt(
+            parsed,
+            round_number=args.round,
+            local_images=local_images,
+            with_study_guide=args.with_study_guide,
+        )
         last_request_at = throttle(last_request_at, args.requests_per_minute)
         print(f"Gemini: question {parsed.number} using {pool.current_key_name}")
         question = request_question(

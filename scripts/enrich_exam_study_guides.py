@@ -10,37 +10,7 @@ from typing import Any
 import build_exam_from_text as base
 
 
-STUDY_GUIDE_SCHEMA = {
-    "type": "object",
-    "properties": {
-        "title": {"type": "string"},
-        "importance": {"type": "string", "enum": ["상", "중", "하"]},
-        "importanceReason": {"type": "string"},
-        "conceptSummary": {"type": "string"},
-        "memorizationPoints": {
-            "type": "array",
-            "items": {"type": "string"},
-            "minItems": 3,
-            "maxItems": 5,
-        },
-        "examPatterns": {
-            "type": "array",
-            "items": {"type": "string"},
-            "minItems": 2,
-            "maxItems": 4,
-        },
-        "memoryTip": {"type": "string"},
-    },
-    "required": [
-        "title",
-        "importance",
-        "importanceReason",
-        "conceptSummary",
-        "memorizationPoints",
-        "examPatterns",
-        "memoryTip",
-    ],
-}
+STUDY_GUIDE_SCHEMA = base.STUDY_GUIDE_SCHEMA
 
 
 def parse_args() -> argparse.Namespace:
@@ -254,15 +224,7 @@ def request_study_guide(
 
 
 def validate_study_guide(guide: dict[str, Any], question_number: int) -> None:
-    required = STUDY_GUIDE_SCHEMA["required"]
-    missing = [key for key in required if key not in guide]
-    if missing:
-        raise ValueError(f"question {question_number}: missing studyGuide fields {missing}")
-    if guide["importance"] not in {"상", "중", "하"}:
-        raise ValueError(f"question {question_number}: invalid importance {guide['importance']}")
-    for key in ("memorizationPoints", "examPatterns"):
-        if not isinstance(guide[key], list) or not guide[key]:
-            raise ValueError(f"question {question_number}: {key} must be a non-empty list")
+    base.validate_study_guide(guide, question_number)
 
 
 def selected_questions(exam: dict[str, Any], args: argparse.Namespace) -> list[dict[str, Any]]:
