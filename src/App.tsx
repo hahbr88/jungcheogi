@@ -43,6 +43,41 @@ type Result = {
   guessedCorrect?: number;
 };
 
+type MockAnswer = {
+  selectedChoice: number;
+  correct: boolean;
+  guessed: boolean;
+};
+
+type MockAnswerMap = Record<string, MockAnswer>;
+
+type MockResultSubjectStat = {
+  subject: string;
+  total: number;
+  solved: number;
+  correct: number;
+  score: number;
+  passedMinimum: boolean;
+};
+
+type MockReviewReason = 'wrong' | 'guessedCorrect' | 'both';
+
+type MockResultLog = {
+  id: string;
+  createdAt: string;
+  kind: MockKind;
+  round?: number;
+  total: number;
+  solved: number;
+  correct: number;
+  guessedCorrect: number;
+  score: number;
+  passed: boolean;
+  subjectStats: MockResultSubjectStat[];
+  reviewQuestionIds: string[];
+  reviewReasons: Record<string, MockReviewReason>;
+};
+
 type StoredSession = {
   selectedRounds?: number[];
   selectedSubject?: string;
@@ -56,6 +91,7 @@ type StoredSession = {
   selectedChoice?: number | null;
   guessedAnswer?: boolean;
   checked?: boolean;
+  mockAnswers?: MockAnswerMap;
 };
 
 type QuestionHistory = {
@@ -88,6 +124,7 @@ const WRONG_IDS_KEY = 'jungcheogi-wrong-ids';
 const HISTORY_KEY = 'jungcheogi-question-history';
 const SUBJECT_STATS_COLLAPSED_KEY = 'jungcheogi-subject-stats-collapsed';
 const SESSION_KEY = 'jungcheogi-session-state';
+const MOCK_RESULTS_KEY = 'jungcheogi-mock-results';
 
 const examModules = import.meta.glob('../data/exams/round*.json', {
   eager: true,
@@ -179,6 +216,32 @@ function shuffle<T>(items: T[]) {
     [next[index], next[swapIndex]] = [next[swapIndex], next[index]];
   }
   return next;
+}
+
+function createId() {
+  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
+    return crypto.randomUUID();
+  }
+  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+function formatDateTime(value: string) {
+  return new Intl.DateTimeFormat('ko-KR', {
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(new Date(value));
+}
+
+function mockKindLabel(kind: MockKind, round?: number) {
+  return kind === 'round' ? `${round ?? '-'}회차 순서` : '균형 랜덤 100';
+}
+
+function reviewReasonLabel(reason: MockReviewReason) {
+  if (reason === 'wrong') return '오답';
+  if (reason === 'guessedCorrect') return '찍맞';
+  return '오답+찍맞';
 }
 
 function isCodeLikeLine(line: string) {
@@ -437,6 +500,61 @@ function matchesPracticeMode(question: Question, mode: PracticeMode, history: Hi
   return true;
 }
 
+function buildMockResultLog(kind: MockKind, round: number, questions: Question[], answers: MockAnswerMap): MockResultLog {
+  const total = questions.length;
+  const solved = questions.filter((question) => answers[question.id]).length;
+  const correct = questions.filter((question) => answers[question.id]?.correct).length;
+  const guessedCorrect = questions.filter((question) => answers[question.id]?.correct && answers[question.id]?.guessed).length;
+  const reviewReasons: Record<string, MockReviewReason> = {};
+
+  questions.forEach((question) => {
+    const answer = answers[question.id];
+    if (!answer) return;
+    if (!answer.correct) {
+      reviewReasons[question.id] = 'wrong';
+      return;
+    }
+    if (answer.guessed) {
+      reviewReasons[question.id] = 'guessedCorrect';
+    }
+  });
+
+  const subjectStats = Array.from(new Set(questions.map((question) => question.subject)))
+    .sort()
+    .map((subject) => {
+      const subjectQuestions = questions.filter((question) => question.subject === subject);
+      const subjectSolved = subjectQuestions.filter((question) => answers[question.id]).length;
+      const subjectCorrect = subjectQuestions.filter((question) => answers[question.id]?.correct).length;
+      const score = subjectQuestions.length ? Math.round((subjectCorrect / subjectQuestions.length) * 100) : 0;
+      return {
+        subject,
+        total: subjectQuestions.length,
+        solved: subjectSolved,
+        correct: subjectCorrect,
+        score,
+        passedMinimum: score >= 40,
+      };
+    });
+
+  const score = total ? Math.round((correct / total) * 100) : 0;
+
+  return {
+    id: createId(),
+    createdAt: new Date().toISOString(),
+    kind,
+    round: kind === 'round' ? round : undefined,
+    total,
+    solved,
+    correct,
+    guessedCorrect,
+    score,
+    passed: score >= 60 && subjectStats.every((stat) => stat.passedMinimum),
+    subjectStats,
+    reviewQuestionIds: Object.keys(reviewReasons),
+    reviewReasons,
+  };
+}
+
 function App() {
   const [storedSession] = useState<StoredSession>(() => readStoredJson<StoredSession>(SESSION_KEY, {}));
   const [selectedRounds, setSelectedRounds] = useState<number[]>(
@@ -464,6 +582,11 @@ function App() {
   const [guessedAnswer, setGuessedAnswer] = useState(() => storedSession.guessedAnswer ?? false);
   const [checked, setChecked] = useState(() => storedSession.checked ?? false);
   const [result, setResult] = useState<Result>(() => storedSession.result ?? { solved: 0, correct: 0 });
+  const [mockAnswers, setMockAnswers] = useState<MockAnswerMap>(() => storedSession.mockAnswers ?? {});
+  const [mockResultLogs, setMockResultLogs] = useState<MockResultLog[]>(() =>
+    readStoredJson<MockResultLog[]>(MOCK_RESULTS_KEY, []),
+  );
+  const [viewMode, setViewMode] = useState<'quiz' | 'mockLogs'>('quiz');
 
   const subjects = useMemo(
     () => ['전체', ...Array.from(new Set(allQuestions.map((question) => question.subject))).sort()],
@@ -551,6 +674,7 @@ function App() {
       selectedChoice,
       guessedAnswer,
       checked,
+      mockAnswers,
     };
     localStorage.setItem(SESSION_KEY, JSON.stringify(session));
   }, [
@@ -566,6 +690,7 @@ function App() {
     selectedChoice,
     guessedAnswer,
     checked,
+    mockAnswers,
   ]);
 
   function persistWrongIds(next: string[]) {
@@ -578,6 +703,25 @@ function App() {
     localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
   }
 
+  function persistMockResultLogs(next: MockResultLog[]) {
+    setMockResultLogs(next);
+    localStorage.setItem(MOCK_RESULTS_KEY, JSON.stringify(next));
+  }
+
+  function finishMockExam({ saveLog }: { saveLog: boolean }) {
+    if (saveLog && mockQuestions.length > 0 && Object.keys(mockAnswers).length > 0) {
+      const log = buildMockResultLog(mockKind, mockRound, mockQuestions, mockAnswers);
+      persistMockResultLogs([log, ...mockResultLogs].slice(0, 50));
+    }
+
+    setMockQuestions([]);
+    setMockIndex(0);
+    setSelectedChoice(null);
+    setGuessedAnswer(false);
+    setChecked(false);
+    setMockAnswers({});
+  }
+
   function chooseNext(nextPool = pool) {
     if (isMockMode) {
       if (mockIndex + 1 < mockQuestions.length) {
@@ -586,11 +730,8 @@ function App() {
         setGuessedAnswer(false);
         setChecked(false);
       } else {
-        setMockQuestions([]);
-        setMockIndex(0);
-        setSelectedChoice(null);
-        setGuessedAnswer(false);
-        setChecked(false);
+        finishMockExam({ saveLog: true });
+        setViewMode('mockLogs');
       }
       return;
     }
@@ -672,6 +813,16 @@ function App() {
 
     persistWrongIds(nextWrongIds);
     persistHistory(nextHistory);
+    if (isMockMode) {
+      setMockAnswers((previous) => ({
+        ...previous,
+        [activeQuestion.id]: {
+          selectedChoice,
+          correct: isCorrect,
+          guessed: guessedAnswer,
+        },
+      }));
+    }
     setChecked(true);
     setResult((previous) => ({
       solved: previous.solved + 1,
@@ -685,11 +836,13 @@ function App() {
     setSelectedChoice(null);
     setGuessedAnswer(false);
     setChecked(false);
+    setMockAnswers({});
   }
 
   function resetSavedSession() {
     setMockQuestions([]);
     setMockIndex(0);
+    setMockAnswers({});
     setResult({ solved: 0, correct: 0 });
     setSelectedChoice(null);
     setGuessedAnswer(false);
@@ -716,18 +869,17 @@ function App() {
     if (!questions.length) return;
     setMockQuestions(mockKind === 'round' ? questions : shuffle(questions));
     setMockIndex(0);
+    setMockAnswers({});
     setResult({ solved: 0, correct: 0 });
     setSelectedChoice(null);
     setGuessedAnswer(false);
     setChecked(false);
+    setViewMode('quiz');
   }
 
   function stopMockExam() {
-    setMockQuestions([]);
-    setMockIndex(0);
-    setSelectedChoice(null);
-    setGuessedAnswer(false);
-    setChecked(false);
+    finishMockExam({ saveLog: true });
+    setViewMode('mockLogs');
   }
 
   function clearWrongNotes() {
@@ -743,6 +895,28 @@ function App() {
     if (practiceMode !== 'all') {
       setPracticeMode('all');
     }
+  }
+
+  function clearMockResultLogs() {
+    persistMockResultLogs([]);
+  }
+
+  function startReviewFromMockLog(log: MockResultLog) {
+    const reviewQuestions = log.reviewQuestionIds
+      .map((id) => questionById.get(id))
+      .filter((question): question is Question => Boolean(question));
+    if (!reviewQuestions.length) return;
+
+    const rounds = Array.from(new Set(reviewQuestions.map((question) => question.round))).sort();
+    persistWrongIds(Array.from(new Set([...wrongIds, ...log.reviewQuestionIds])));
+    setSelectedRounds(rounds);
+    setSelectedSubject('전체');
+    setPracticeMode('review');
+    setCurrent(reviewQuestions[0]);
+    setSelectedChoice(null);
+    setGuessedAnswer(false);
+    setChecked(false);
+    setViewMode('quiz');
   }
 
   function toggleSubjectStatsCollapsed() {
@@ -846,6 +1020,9 @@ function App() {
               </button>
             </div>
           )}
+          <button type="button" className="ghost-button" onClick={() => setViewMode('mockLogs')}>
+            모의고사 기록
+          </button>
         </section>
 
         <section className="subject-panel">
@@ -900,45 +1077,153 @@ function App() {
       </aside>
 
       <section className="quiz-area">
-        <div className="quiz-topbar">
-          <div>
-            <span className="pill">
-              {isMockMode
-                ? `${mockKind === 'round' ? `${mockRound}회차 실전` : '균형 랜덤 100'} ${mockIndex + 1}/${mockQuestions.length}`
-                : activeQuestion.roundTitle}
-            </span>
-            <span className="pill muted">{activeQuestion.subject}</span>
-            {activeQuestion.topic && activeQuestion.topic !== activeQuestion.subject && (
-              <span className="pill muted">{activeQuestion.topic}</span>
-            )}
-          </div>
-          <span className="pool-count">현재 조건 {pool.length}문제</span>
-        </div>
-
-        {!isMockMode && pool.length === 0 ? (
-          <div className="empty-state">
-            <h2>조건에 맞는 문제가 없습니다.</h2>
-            <p>회차를 선택하거나 오답만 풀기 조건을 해제하세요.</p>
-          </div>
-        ) : (
-          <article className="question-panel">
-            <div className="question-head">
-              <span className="question-number">Q{activeQuestion.number}</span>
-              <div className="question-body">
-                {renderQuestionText(activeQuestion.question)}
-                {history[activeQuestion.id] && (
-                  <div className="history-strip">
-                    <span className={`status ${reviewStatus(history[activeQuestion.id]).tone}`}>
-                      {reviewStatus(history[activeQuestion.id]).label}
-                    </span>
-                    <span>{history[activeQuestion.id].attempts}회 풀이</span>
-                    <span>{history[activeQuestion.id].wrong}오답</span>
-                    <span>{history[activeQuestion.id].guessedCorrect ?? 0}찍맞</span>
-                    <span>{history[activeQuestion.id].streak}연속 정답</span>
-                  </div>
-                )}
+        {viewMode === 'mockLogs' ? (
+          <article className="mock-log-panel">
+            <div className="mock-log-head">
+              <div>
+                <span className="pill">실전 모의고사 기록</span>
+                <h2>모의고사 점수 내역</h2>
+              </div>
+              <div className="mock-log-actions">
+                <button type="button" className="secondary-button" onClick={() => setViewMode('quiz')}>
+                  풀이로 돌아가기
+                </button>
+                <button type="button" className="secondary-button danger" onClick={clearMockResultLogs}>
+                  기록 비우기
+                </button>
               </div>
             </div>
+
+            {mockResultLogs.length === 0 ? (
+              <div className="empty-state compact">
+                <h2>저장된 모의고사 기록이 없습니다.</h2>
+                <p>실전 모의고사를 종료하면 점수 내역이 여기에 저장됩니다.</p>
+              </div>
+            ) : (
+              <div className="mock-log-list">
+                {mockResultLogs.map((log) => (
+                  <section key={log.id} className="mock-log-card">
+                    <div className="mock-log-summary">
+                      <div>
+                        <h3>{mockKindLabel(log.kind, log.round)}</h3>
+                        <p>{formatDateTime(log.createdAt)}</p>
+                      </div>
+                      <div className="mock-score">
+                        <strong>{log.score}점</strong>
+                        <span className={`status ${log.passed ? 'safe' : 'danger'}`}>
+                          {log.passed ? '합격권' : '보강 필요'}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="mock-log-metrics">
+                      <div>
+                        <span>풀이</span>
+                        <strong>
+                          {log.solved}/{log.total}
+                        </strong>
+                      </div>
+                      <div>
+                        <span>정답</span>
+                        <strong>{log.correct}</strong>
+                      </div>
+                      <div>
+                        <span>찍맞</span>
+                        <strong>{log.guessedCorrect}</strong>
+                      </div>
+                      <div>
+                        <span>복습</span>
+                        <strong>{log.reviewQuestionIds.length}</strong>
+                      </div>
+                    </div>
+
+                    <div className="mock-subject-list">
+                      {log.subjectStats.map((stat) => (
+                        <div key={`${log.id}-${stat.subject}`} className="mock-subject-row">
+                          <span>{stat.subject}</span>
+                          <strong>
+                            {stat.score}점 · {stat.correct}/{stat.total}
+                          </strong>
+                          <span className={`status ${stat.passedMinimum ? 'safe' : 'danger'}`}>
+                            {stat.passedMinimum ? '40점 이상' : '과락'}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+
+                    {log.reviewQuestionIds.length > 0 && (
+                      <div className="mock-review-list">
+                        {log.reviewQuestionIds.slice(0, 12).map((id) => {
+                          const question = questionById.get(id);
+                          const reason = log.reviewReasons[id];
+                          return (
+                            <span key={`${log.id}-${id}`} className="review-chip">
+                              Q{question?.number ?? id} · {reviewReasonLabel(reason)}
+                            </span>
+                          );
+                        })}
+                        {log.reviewQuestionIds.length > 12 && (
+                          <span className="review-chip muted">+{log.reviewQuestionIds.length - 12}</span>
+                        )}
+                      </div>
+                    )}
+
+                    <div className="mock-log-footer">
+                      <button
+                        type="button"
+                        className="secondary-button"
+                        disabled={log.reviewQuestionIds.length === 0}
+                        onClick={() => startReviewFromMockLog(log)}
+                      >
+                        복습하기
+                      </button>
+                    </div>
+                  </section>
+                ))}
+              </div>
+            )}
+          </article>
+        ) : (
+          <>
+            <div className="quiz-topbar">
+              <div>
+                <span className="pill">
+                  {isMockMode
+                    ? `${mockKind === 'round' ? `${mockRound}회차 실전` : '균형 랜덤 100'} ${mockIndex + 1}/${mockQuestions.length}`
+                    : activeQuestion.roundTitle}
+                </span>
+                <span className="pill muted">{activeQuestion.subject}</span>
+                {activeQuestion.topic && activeQuestion.topic !== activeQuestion.subject && (
+                  <span className="pill muted">{activeQuestion.topic}</span>
+                )}
+              </div>
+              <span className="pool-count">현재 조건 {pool.length}문제</span>
+            </div>
+
+            {!isMockMode && pool.length === 0 ? (
+              <div className="empty-state">
+                <h2>조건에 맞는 문제가 없습니다.</h2>
+                <p>회차를 선택하거나 오답만 풀기 조건을 해제하세요.</p>
+              </div>
+            ) : (
+              <article className="question-panel">
+                <div className="question-head">
+                  <span className="question-number">Q{activeQuestion.number}</span>
+                  <div className="question-body">
+                    {renderQuestionText(activeQuestion.question)}
+                    {history[activeQuestion.id] && (
+                      <div className="history-strip">
+                        <span className={`status ${reviewStatus(history[activeQuestion.id]).tone}`}>
+                          {reviewStatus(history[activeQuestion.id]).label}
+                        </span>
+                        <span>{history[activeQuestion.id].attempts}회 풀이</span>
+                        <span>{history[activeQuestion.id].wrong}오답</span>
+                        <span>{history[activeQuestion.id].guessedCorrect ?? 0}찍맞</span>
+                        <span>{history[activeQuestion.id].streak}연속 정답</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
 
             {questionImageUrls.length > 0 && (
               <div className="question-image-list">
@@ -1062,6 +1347,8 @@ function App() {
               </button>
             </div>
           </article>
+            )}
+          </>
         )}
       </section>
     </main>
