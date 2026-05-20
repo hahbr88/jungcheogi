@@ -480,7 +480,7 @@ function reviewStatus(history?: QuestionHistory) {
   if (!history) return { label: '미풀이', tone: 'muted' };
   const needsReview = (history.wrong > 0 || (history.guessedCorrect ?? 0) > 0) && history.streak < 2;
   if (history.wrong > 0 && history.streak === 0) return { label: '틀림', tone: 'danger' };
-  if ((history.guessedCorrect ?? 0) > 0 && history.streak === 0) return { label: '찍맞 복습', tone: 'warning' };
+  if ((history.guessedCorrect ?? 0) > 0 && history.streak === 0) return { label: '찍맞 · 복습', tone: 'warning' };
   if (history.wrong > 0 && history.streak === 1) return { label: '다시 맞힘', tone: 'warning' };
   if (needsReview) return { label: '복습 중', tone: 'warning' };
   if ((history.wrong > 0 || (history.guessedCorrect ?? 0) > 0) && history.streak >= 2) {
